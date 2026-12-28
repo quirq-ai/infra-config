@@ -112,9 +112,11 @@ phase = "year-one"
 capabilities = ["fetch", "build", "test"]
 toolchain = "go"
 [kind.interim]
-fetch = "go mod download"
-build = "go build ./..."
-test = "go vet ./... && go test ./..."   # no test_reports: qqcfg writes a one-case report
+# Every module in the repo, root or not (lan has cli/go.mod and server/go.mod and none at the root),
+# each from its own directory; a repo with no go.mod fails.
+fetch = 'mods=$(git ls-files -- go.mod "*/go.mod"); test -n "$mods" || { echo "qq: no go.mod in this repo"; exit 1; }; for m in $mods; do (cd "$(dirname "$m")" && go mod download) || exit 1; done'
+build = 'mods=$(git ls-files -- go.mod "*/go.mod"); test -n "$mods" || { echo "qq: no go.mod in this repo"; exit 1; }; for m in $mods; do (cd "$(dirname "$m")" && go build -o /dev/null ./...) || exit 1; done'  # -o /dev/null: compile only, never leave a binary in the checkout
+test = 'mods=$(git ls-files -- go.mod "*/go.mod"); test -n "$mods" || { echo "qq: no go.mod in this repo"; exit 1; }; for m in $mods; do (cd "$(dirname "$m")" && go vet ./... && go test ./...) || exit 1; done'   # no test_reports: qqcfg writes a one-case report
 # interim checked against lan a11929c on 2026-12-28 on Go 1.27.5 (cli and server: download, build, vet, test pass; lan has no tests yet)
 # TODO(expert): CI uses the recipes adapter (go test -json to JUnit) once product CI runs recipes.
 

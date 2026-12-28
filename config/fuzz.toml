@@ -15,6 +15,7 @@ chromium = "ClusterFuzz and libFuzzer targets"
 [property_tests]
 python = "hypothesis"    # MPL-2.0
 node = "fast-check"      # MIT
+go = "rapid"             # pgregory.net/rapid, MPL-2.0: property tests in plain go test
 gate_minutes = 5         # time box per gate run, across all property tests of one builder
 max_examples = 100       # per property in the gate; Hypothesis' default
 canary_minutes = 15      # the same tests, longer, in the canary's fuzz smoke
