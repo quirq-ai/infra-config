@@ -1,27 +1,40 @@
 # How a test failure becomes a verdict, and how flaky tests are quarantined (plan §3 P5).
 # SEED (V0-CFG-03): the v0 retry values. test-pipelines' verdict (V0-TST-03) reads [verdict]; the
-# rest is read once quarantine lands (v1). Numbers are proposals, as Chromium's (cq.md) are tuned.
+# rest is read by V1-TST-01 to 03. Numbers are proposals, as Chromium's (cq.md) are tuned.
 
 [area]
 name = "flakes"
 status = "seed"
 schema = "v0"
 owners = []            # suraj fills in
-read_by = ["test-pipelines (V0-TST-03)", "gate"]
+read_by = ["test-pipelines (V0-TST-03, V1-TST-01 to 03)", "gate"]
 chromium = "ResultDB, LUCI Analysis exoneration (luci-analysis.cfg), retry with and without patch (cq.md)"
 
 [verdict]
 retry_failed = 1             # rerun failing tests once with the change
 max_failures_to_retry = 20   # more failures than this: the change is broken, so skip retries and fail fast
 compare_with_base = true     # then without it; only failures that pass without the change fail it
-exonerate_known_flakes = true
-# TODO(expert): the exoneration thresholds, as LUCI Analysis keeps them in config.
+exonerate_known_flakes = true   # a test [exoneration] calls known flaky does not fail a change
+
+# Known flakes (V1-TST-02): a test is known flaky when its stored post-submit runs on main in the
+# window show at least min_runs runs, min_flaky_runs of them FLAKY, and a flake rate of at least
+# min_flake_rate_pct. test-pipelines' scorecard job writes the list; the sink reads it. Proposals.
+[exoneration]
+window_days = 14
+min_runs = 10
+min_flaky_runs = 3
+min_flake_rate_pct = 5.0
 
 [quarantine]
 needs_issue = true           # a quarantined test links an issue
 max_days = 14                # and expires; CI fails once the date passes
 approval = "owner"           # quarantine lists are on the verification surface (gate.toml)
+file = "infra/quarantine.toml"   # in the repo under test, next to its manifest (V1-TST-01)
 
 [detection]
 flake_rate_target_pct = 1.0
-# TODO(expert): how new tests are checked for flakiness before they may block the gate.
+# New tests (V1-TST-03): a test main has not run in the [exoneration] window is run this many more
+# times before the change may land; one failure refuses it. Over max_new_tests new tests, none is
+# rerun and the change is refused as unchecked. Proposals.
+new_test_runs = 5
+max_new_tests = 50

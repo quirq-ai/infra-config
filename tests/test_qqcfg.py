@@ -234,6 +234,26 @@ class BadChangesFail(unittest.TestCase):
         (self.tmp / "templates/postmortem.md").unlink()
         self.assertFails("template 'templates/postmortem.md' does not exist")
 
+    def test_failure_labels_list_every_channel(self):
+        self.edit("config/postmortem.toml", 'channel = ["canary", "dev", "stable"]', 'channel = ["canary", "dev"]')
+        self.assertFails("labels channel does not list channel 'stable'")
+
+    def test_failure_labels_list_every_health_signal(self):
+        self.edit("config/postmortem.toml", '"error-rate", "session-drop"]', '"error-rate"]')
+        self.assertFails("labels signal does not list health signal 'session-drop'")
+
+    def test_failure_labels_are_plain_names(self):
+        self.edit("config/postmortem.toml", 'channel = ["canary",', 'channel = ["Canary Prod",')
+        self.assertFails("postmortem")
+
+    def test_known_flake_rate_is_a_percentage(self):
+        self.edit("config/flakes.toml", "min_flake_rate_pct = 5.0", "min_flake_rate_pct = 500.0")
+        self.assertFails("flakes")
+
+    def test_new_test_runs_are_bounded(self):
+        self.edit("config/flakes.toml", "new_test_runs = 5", "new_test_runs = 50")
+        self.assertFails("flakes")
+
     def test_canary_smoke_covers_property_tests(self):
         self.edit("config/fuzz.toml", "canary_minutes = 15", "canary_minutes = 30")
         self.assertFails("canary_smoke duration_minutes must cover")
