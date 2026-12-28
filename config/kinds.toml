@@ -31,6 +31,14 @@ uses = "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020"    # v7.0.0
 version_input = "node-version"
 # TODO(expert): hermetic pins by digest (plan P3) once containers are in scope.
 
+[[toolchain]]
+name = "go"
+track = "latest"
+pin = "1.27"             # quirq-ai/lan's go.mod says go 1.27.2 (2026-12-28)
+[toolchain.github]
+uses = "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5"     # v7.1.0
+version_input = "go-version"
+
 # --- kinds -----------------------------------------------------------------------------------
 # `interim` holds stand-in commands until the recipes adapter for that kind exists (P1). Only
 # tools/qqcfg.py generate reads them, and only for builders marked `generate = true`.
@@ -97,6 +105,20 @@ fetch = "npm ci --no-audit --no-fund --ignore-scripts"   # needs package-lock.js
 build = "npm run build --if-present"   # a repo with no build script (galileo) builds nothing
 test = "npm test"        # no test_reports: qqcfg writes a one-case report
 # TODO(expert): a recipes adapter for npm-app, so `qq build` and `qq test` work locally.
+
+[[kind]]
+name = "go-module"       # a Go module (go.mod); one target per module directory (quirq-ai/lan has cli/ and server/)
+phase = "year-one"
+capabilities = ["fetch", "build", "test"]
+toolchain = "go"
+[kind.interim]
+# Every module in the repo, root or not (lan has cli/go.mod and server/go.mod and none at the root),
+# each from its own directory; a repo with no go.mod fails.
+fetch = 'mods=$(git ls-files -- go.mod "*/go.mod"); test -n "$mods" || { echo "qq: no go.mod in this repo"; exit 1; }; for m in $mods; do (cd "$(dirname "$m")" && go mod download) || exit 1; done'
+build = 'mods=$(git ls-files -- go.mod "*/go.mod"); test -n "$mods" || { echo "qq: no go.mod in this repo"; exit 1; }; for m in $mods; do (cd "$(dirname "$m")" && go build -o /dev/null ./...) || exit 1; done'  # -o /dev/null: compile only, never leave a binary in the checkout
+test = 'mods=$(git ls-files -- go.mod "*/go.mod"); test -n "$mods" || { echo "qq: no go.mod in this repo"; exit 1; }; for m in $mods; do (cd "$(dirname "$m")" && go vet ./... && go test ./...) || exit 1; done'   # no test_reports: qqcfg writes a one-case report
+# interim checked against lan a11929c on 2026-12-28 on Go 1.27.5 (cli and server: download, build, vet, test pass; lan has no tests yet)
+# TODO(expert): CI uses the recipes adapter (go test -json to JUnit) once product CI runs recipes.
 
 [[kind]]
 name = "static-docs"
