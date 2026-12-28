@@ -21,6 +21,24 @@
           "alert_regression_pct": {"type": "number", "minimum": 0}
         }
       }
+    },
+    "budget": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["repo", "dist", "limits"],
+        "properties": {
+          "repo": {"$ref": "area.schema.json#/$defs/name"},
+          "dist": {"type": "string", "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"},
+          "limits": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {"pattern": "^[a-z][a-z0-9_]*_bytes$"},
+            "additionalProperties": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
     }
   }
 }

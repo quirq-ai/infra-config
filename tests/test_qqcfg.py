@@ -234,6 +234,25 @@ class BadChangesFail(unittest.TestCase):
         (self.tmp / "templates/postmortem.md").unlink()
         self.assertFails("template 'templates/postmortem.md' does not exist")
 
+    def test_budget_pin_must_be_a_commit(self):
+        self.edit("config/pipelines.toml", '# budget = "quirq-ai/perf/budget@<40-hex commit on quirq-ai/perf main>"',
+                  'budget = "quirq-ai/perf/budget@main"')
+        self.assertFails("perf")
+
+    def test_budget_for_unknown_repo_fails(self):
+        self.edit("config/perf.toml", '[[budget]]\nrepo = "innernet"', '[[budget]]\nrepo = "nosuch"')
+        self.assertFails("perf budget: unknown repo 'nosuch'")
+
+    def test_budget_needs_a_generated_presubmit_with_a_build(self):
+        self.edit("config/pipelines.toml", 'capabilities = ["fetch", "build", "test"]   # innernet has no tests yet',
+                  'capabilities = ["fetch", "test"]   # innernet has no tests yet')
+        self.assertFails("perf budget for 'innernet': no generated presubmit builder with a build step")
+
+    def test_one_budget_per_repo(self):
+        self.edit("config/perf.toml", "[[budget]]", '[[budget]]\nrepo = "innernet"\ndist = ".next"\n'
+                  '[budget.limits]\nstatic_bytes = 1\n\n[[budget]]')
+        self.assertFails("more than one [[budget]] for repo 'innernet'")
+
     def test_a_failure_record_kind_belongs_to_one_trigger(self):
         self.edit("config/postmortem.toml", 'records = ["auto-revert"]', 'records = ["auto-revert", "fuzz"]')
         self.assertFails("failure record kind 'fuzz' is named by more than one trigger")
@@ -1115,3 +1134,38 @@ class DriftWorkflow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BundleBudgetStep(unittest.TestCase):
+    """V1-PRF-02: a repo's perf.toml budget becomes a step of its generated presubmit, after the build."""
+
+    PIN = "quirq-ai/perf/budget@" + "a" * 40
+
+    def render(self, pin):
+        cfg = qqcfg.load(ROOT)
+        if pin:
+            cfg["pipelines"]["defaults"]["perf"] = {"budget": pin}
+        return qqcfg.render(cfg), qqcfg.render(cfg, required=True)
+
+    def test_no_step_until_the_action_is_pinned(self):
+        out, req = self.render(None)
+        for text in [*out.values(), *req.values()]:
+            self.assertNotIn("size budget", text)
+
+    def test_innernet_presubmit_checks_its_budget_after_the_build(self):
+        out, req = self.render(self.PIN)
+        for text in (out["github/innernet/qq-innernet-presubmit.yml"],
+                     req[".github/workflows/qq-required-innernet-presubmit.yml"]):
+            build = text.index('- name: "build (node-app)"')
+            step = text.index('- name: "size budget (node-app)"')
+            test = text.index('- name: "test (node-app)"')
+            self.assertLess(build, step)
+            self.assertLess(step, test)
+            self.assertIn(f"uses: {self.PIN}", text)
+            self.assertIn("""limits: '{"shared_first_load_js_gzip_bytes": 143000, "static_js_gzip_bytes": 256000}'""", text)
+            self.assertIn('dist: ".next"', text)
+        self.assertNotIn("size budget", out["github/innernet/qq-innernet-postsubmit.yml"])
+        for name, text in out.items():
+            if "innernet" not in name:
+                self.assertNotIn("size budget", text, name)
+

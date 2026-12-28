@@ -28,10 +28,12 @@ Who reads it today (checked in each repo's main on 2026-10-07):
 | quirq-ai/gardener (`qqgarden`, V0-GAR-03, V0-GAR-04, V1-GAR-03) | `auto_revert`, `postmortem`, `pipelines`, `repos`, `org` |
 | quirq-ai/release (`qqrelease`, V0-REL-01..03) | `channels`, `health` (canary probes), `pipelines`, `repos` |
 | quirq-ai/monitoring (raw files, not `qqcfg`) | `channels`, `repos` |
+| quirq-ai/perf (`qqperf alerts`, V1-PRF-01; quirq-ai/perf#18) | `perf` (`alert_regression_pct`), `org` (gardener rotation) |
+| `qqcfg generate` (V1-PRF-02) | `perf` `[[budget]]`: a size budget step in the repo's generated presubmit, once `pipelines.toml` `[defaults.perf] budget` pins quirq-ai/perf's action |
 
-No reader yet: `fuzz` and `perf`. release's fuzz smoke keeps its bounds in code until V1-REL-02
-(a `TODO(expert)` in its `canary.py`), and perf reads its benchmark parameters from its own
-`tools/bench_commit.sh`, so V0-CFG-03's "their readers use them" is not met for those two.
+No reader yet: `fuzz`. release's fuzz smoke keeps its bounds in code until V1-REL-02 (a
+`TODO(expert)` in its `canary.py`). perf still reads its benchmark parameters from its own
+`tools/bench_commit.sh`; only its alert thresholds come from here.
 
 The plan behind this repo is in [docs/plan.md](docs/plan.md), and the 51 v0 work items for all
 thirteen quirq infra repos are in [docs/v0.md](docs/v0.md). Both are reference copies of suraj's

@@ -285,6 +285,18 @@ def check_refs(root: Path, cfg: dict, err) -> None:
             for r in item[key] if isinstance(item[key], list) else [item[key]]:
                 if r not in repos:
                     err(f"{label} {item['name']!r}: unknown repo {r!r}")
+    budgets = [b["repo"] for b in cfg["perf"].get("budget", [])]
+    for dup in sorted({r for r in budgets if budgets.count(r) > 1}):
+        err(f"perf: more than one [[budget]] for repo {dup!r}")
+    for r in budgets:
+        if r not in repos:
+            err(f"perf budget: unknown repo {r!r}")
+        elif not any(b["repo"] == r and b["pipeline"] == "presubmit" and "build" in b["capabilities"]
+                     and b.get("generate") for b in builders):
+            err(f"perf budget for {r!r}: no generated presubmit builder with a build step to check it in")
+    pin = defaults.get("perf", {}).get("budget")
+    if pin is not None and not TOOL_PIN_RE.fullmatch(pin):
+        err(f"pipelines: defaults perf budget {pin!r} must be a quirq-ai tool pinned by commit")
     for p in cfg["health"]["probe"]:
         if p["repo"] not in repos:
             err(f"health probe {p['name']!r}: unknown repo {p['repo']!r}")
@@ -572,11 +584,20 @@ def render(cfg: dict, required: bool = False) -> dict[str, str]:
             lines += ['      - name: "qq drift check (generated workflows not hand-edited)"', "        run: |",
                       *("          " + line for line in drift_check(source).splitlines())]
         reports = []
+        # V1-PRF-02: a presubmit of a repo with a perf.toml budget checks it right after the build,
+        # inside the same job, so the budget is part of the required check. Off until pinned.
+        budget = next((x for x in cfg["perf"].get("budget", []) if x["repo"] == b["repo"]), None)
+        budget_uses = defaults.get("perf", {}).get("budget")
         for cap, k, cmd in steps:
             lines.append(f"      - name: {q(f'{cap} ({k})')}")
             if cap == "test" and "test_reports" not in kinds[k]:
                 lines.append(f"        id: {q(f'qq-test-{k}')}")
             lines.append(f"        run: {q(cmd)}")
+            if cap == "build" and budget and budget_uses and b["pipeline"] == "presubmit":
+                limits = json.dumps(dict(sorted(budget["limits"].items())), separators=(", ", ": "))
+                lines += [f"      - name: {q(f'size budget ({k})')}", f"        uses: {budget_uses}",
+                          "        with:", f"          dist: {q(budget['dist'])}", f"          limits: {sq(limits)}"]
+                budget = None   # once per job, after the first build step
         for cap, k, _ in steps:
             if cap != "test" or required:
                 continue
