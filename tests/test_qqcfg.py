@@ -50,9 +50,12 @@ class BadChangesFail(unittest.TestCase):
         self.assertFails("does not match")
 
     def test_other_qq_workflows_may_not_list_a_file_twice(self):
-        repos = self.tmp / "config/repos.toml"  # the last [[repo]] is innernet, which lists qq-roll-land.yml
-        repos.write_text(repos.read_text() + '[[repo.other_qq_workflows]]\nfile = "qq-roll-land.yml"\n'
-                         'from = "quirq-ai/rollers"\nsha256 = "' + "0" * 64 + '"\n')
+        # A second entry for the same file, inside the last repo that lists qq-roll-land.yml (not at the
+        # end of the file: `qqcfg add-repo` appends repos there, and then the end is another repo).
+        repos = self.tmp / "config/repos.toml"
+        head, entry, tail = repos.read_text().rpartition('[[repo.other_qq_workflows]]\nfile = "qq-roll-land.yml"\n')
+        self.assertTrue(entry, "test fixture drifted: no repo lists qq-roll-land.yml")
+        repos.write_text(head + entry + 'from = "quirq-ai/rollers"\nsha256 = "' + "0" * 64 + '"\n\n' + entry + tail)
         self.assertFails("other_qq_workflows lists a file twice")
 
     def test_mistagged_todo_rejected(self):
