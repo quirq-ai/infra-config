@@ -8,7 +8,7 @@ name = "postmortem"
 status = "seed"
 schema = "v0"
 owners = []            # suraj fills in
-read_by = ["gardener (V0-GAR-04)", "release (V0-REL-03, V1-REL-04 escalation)", "scorecard"]
+read_by = ["gardener (V0-GAR-04)", "release (V0-REL-03, V1-REL-04 escalation)", "scorecard", "test-pipelines (labels, recurrence)"]
 chromium = "none cited in the plan"
 
 [policy]
@@ -22,7 +22,7 @@ action_items_need_issue = true
 record_needs = ["culprit", "fix", "covering-test"]   # a failure record closes only when all are linked (plan §5.10)
 template = "templates/postmortem.md"   # path in this repo; a draft is an issue opened from it
 lives_in = "issue"       # finished postmortems stay in their tracker issue, closed when its record_needs are linked
-# TODO(expert): how failure records are grouped into recurring classes and reported.
+# A record's class is its kind, stage and signal (test-pipelines V1-TST-04), unless a class is linked.
 
 # A failure class seen twice must end in a new check, not just another postmortem (plan §5.10).
 [recurrence]
@@ -40,6 +40,15 @@ to_human = ["paused-pipeline", "failed-rollback", "p0-record", "p1-record", "app
             "postmortem-review"]
 everything_else = "daily-report"
 notify = []              # suraj fills in: GitHub handles @-mentioned on an escalation issue
+
+# The labels a failure record may show publicly (test-pipelines failures.PUBLIC_LABELS reads this):
+# any other stage, signal or channel is stored and shown as "withheld". validate checks that every
+# channel in channels.toml and every signal in health.toml is listed.
+[labels]
+stage = ["select", "build", "verify", "fuzz-smoke", "deploy", "probe", "soak", "declare",
+         "presubmit", "gate", "postsubmit"]
+signal = ["health", "canary-probe", "canary-deploy", "main-red-minutes", "error-rate", "session-drop"]
+channel = ["canary", "dev", "stable"]
 
 # postmortem = "required"   always write one (agent-drafted, blameless)
 #              "stub"       open one from the template; the owner decides whether to finish it

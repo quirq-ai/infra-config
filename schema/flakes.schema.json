@@ -25,14 +25,30 @@
       "properties": {
         "needs_issue": {"type": "boolean"},
         "max_days": {"type": "integer", "minimum": 1},
-        "approval": {"$ref": "area.schema.json#/$defs/approval"}
+        "approval": {"$ref": "area.schema.json#/$defs/approval"},
+        "file": {"type": "string", "pattern": "^[A-Za-z0-9_./-]+\\.toml$"}
       }
     },
     "detection": {
       "type": "object",
       "additionalProperties": false,
       "required": ["flake_rate_target_pct"],
-      "properties": {"flake_rate_target_pct": {"type": "number", "minimum": 0}}
+      "properties": {
+        "flake_rate_target_pct": {"type": "number", "minimum": 0},
+        "new_test_runs": {"type": "integer", "minimum": 0, "maximum": 20},
+        "max_new_tests": {"type": "integer", "minimum": 0}
+      }
+    },
+    "exoneration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window_days", "min_runs", "min_flaky_runs", "min_flake_rate_pct"],
+      "properties": {
+        "window_days": {"type": "integer", "minimum": 1},
+        "min_runs": {"type": "integer", "minimum": 1},
+        "min_flaky_runs": {"type": "integer", "minimum": 1},
+        "min_flake_rate_pct": {"type": "number", "minimum": 0, "maximum": 100}
+      }
     }
   }
 }

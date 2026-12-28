@@ -317,6 +317,14 @@ def check_refs(root: Path, cfg: dict, err) -> None:
     # quirq-ai keeps its template beside its config; a user's data-only qq-config uses quirq's.
     if not ((root if is_quirq(cfg) else ROOT) / template).is_file():
         err(f"postmortem: template {template!r} does not exist in this repo")
+    labels = cfg["postmortem"].get("labels")
+    if labels:   # a record naming a configured channel or signal must be able to show it
+        for c in chans:
+            if c["name"] not in labels["channel"]:
+                err(f"postmortem: labels channel does not list channel {c['name']!r} (channels.toml)")
+        for sname in sorted(signals):
+            if sname not in labels["signal"]:
+                err(f"postmortem: labels signal does not list health signal {sname!r} (health.toml)")
     trig = [e["event"] for e in cfg["postmortem"]["trigger"]]
     for dup in sorted({e for e in trig if trig.count(e) > 1}):
         err(f"postmortem: duplicate trigger event {dup!r}")
