@@ -34,7 +34,7 @@ file = "infra/quarantine.toml"   # in the repo under test, next to its manifest 
 [detection]
 flake_rate_target_pct = 1.0
 # New tests (V1-TST-03): a test main has not run in the [exoneration] window is run this many more
-# times before the change may land; one failure refuses it. Over max_new_tests new tests, none is
-# rerun and the change is refused as unchecked. Proposals.
+# times before the change may land; one failure refuses it. Over max_new_tests new tests, only the
+# first max_new_tests are rerun, and the verdict says so. Proposals.
 new_test_runs = 5
 max_new_tests = 50
