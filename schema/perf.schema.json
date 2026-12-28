@@ -21,6 +21,24 @@
           "alert_regression_pct": {"type": "number", "minimum": 0}
         }
       }
+    },
+    "budget": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["repo", "dist", "limits"],
+        "properties": {
+          "repo": {"$ref": "area.schema.json#/$defs/name"},
+          "dist": {"type": "string", "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"},
+          "limits": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {"enum": ["shared_first_load_js_bytes", "shared_first_load_js_gzip_bytes", "static_bytes", "static_js_bytes", "static_js_gzip_bytes", "static_css_bytes", "static_css_gzip_bytes", "static_font_bytes", "server_bytes", "total_bytes", "polyfill_js_bytes"], "description": "a byte value qqperf size.next_build measures (quirq-ai/perf)"},
+            "additionalProperties": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
     }
   }
 }
