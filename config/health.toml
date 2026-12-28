@@ -28,7 +28,10 @@ on_probe_failure = "hold"      # the deploy-probe stage runs before promote, so 
 # for a signal is not clean (missing signal: never eligible for dev), and rolls nothing back.
 soak_minutes = 120             # plan §10 O6: "Soak 2 h to start"
 soak_probe_interval_minutes = 10
-soak_signals = ["canary-probe"]   # CI signals only until PostHog is set up (V1-PH-01)
+# CI signals only until PostHog is set up (V1-PH-01). canary-deploy counts rounds whose deployment
+# never came up; canary-probe counts rounds whose probes did not all pass (or never ran), so a canary
+# that is down outright fails the soak.
+soak_signals = ["canary-deploy", "canary-probe"]
 on_soak_failure = "rollback"
 # Circuit breaker (plan §5.8): this many failed canaries in a row (held at a stage, or rolled back
 # after the soak) pause the canary for the repo until a person resumes it.

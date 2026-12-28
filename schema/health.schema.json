@@ -21,7 +21,7 @@
       "properties": {
         "missing_data": {"const": "hold"},
         "on_probe_failure": {"enum": ["hold", "rollback"]},
-        "soak_minutes": {"type": "integer", "minimum": 1, "maximum": 300},
+        "soak_minutes": {"type": "integer", "minimum": 1, "maximum": 150},
         "soak_probe_interval_minutes": {"type": "integer", "minimum": 1, "maximum": 60},
         "soak_signals": {"$ref": "area.schema.json#/$defs/names", "minItems": 1},
         "on_soak_failure": {"enum": ["rollback", "hold"]},

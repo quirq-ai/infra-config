@@ -231,7 +231,7 @@ class BadChangesFail(unittest.TestCase):
         self.assertFails("canary/missing_data")
 
     def test_soak_signals_must_exist(self):
-        self.edit("config/health.toml", 'soak_signals = ["canary-probe"]', 'soak_signals = ["nope"]')
+        self.edit("config/health.toml", 'soak_signals = ["canary-deploy", "canary-probe"]', 'soak_signals = ["nope"]')
         self.assertFails("soak_signals names unknown health signal 'nope'")
 
     def test_soak_probes_more_than_once(self):
