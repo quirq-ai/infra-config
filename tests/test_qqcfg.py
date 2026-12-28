@@ -923,7 +923,8 @@ class UserOrg(unittest.TestCase):
 
 class Golden(unittest.TestCase):
     """render() is pinned: quirq-ai's config at tests/golden/config (infra-config 41a8cb0) must render
-    exactly the files infra-config 41a8cb0 generated. Each stub's qq-digest covers every byte, header
+    exactly the files infra-config 41a8cb0 generated, plus `persist-credentials: false` on every checkout
+    (gate's workflow guard). Each stub's qq-digest covers every byte, header
     included, so a change here flags every delivered stub as hand-edited. A PR that means to change
     the output updates tests/golden/ (a policy path) in the same diff, where review sees it."""
 
