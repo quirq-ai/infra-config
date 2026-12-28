@@ -26,7 +26,7 @@ Who reads it today (checked in each repo's main on 2026-10-07):
 | quirq-ai/sync | `kinds` |
 | quirq-ai/test-pipelines (`qqresults`, when given `--infra-config`) | `flakes` |
 | quirq-ai/gardener (`qqgarden`, V0-GAR-03, V0-GAR-04) | `auto_revert`, `postmortem`, `pipelines`, `repos`, `org` |
-| quirq-ai/release (`qqrelease`, V0-REL-01..03) | `channels`, `health` (canary probes), `pipelines`, `repos` |
+| quirq-ai/release (`qqrelease`, V0-REL-01..03, V1-REL-01, V1-REL-04) | `channels`, `health` (canary probes, soak and breaker), `postmortem` (`[escalation]`), `pipelines`, `repos` |
 | quirq-ai/monitoring (raw files, not `qqcfg`) | `channels`, `repos` |
 
 No reader yet: `fuzz` and `perf`. release's fuzz smoke keeps its bounds in code until V1-REL-02
@@ -153,8 +153,8 @@ read first).
 | `rollers` | seed | A Python lockfile for xo-space. rollers generates Dependabot config from the `dependabot` rollers and runs the toolchain roller. |
 | `channels` | seed | Who advances `lkgr`; what a channel and a rollout percentage mean for each deploy target; rollback. |
 | `fuzz` | seed | v0 runs time-boxed property tests in the gate and the canary's fuzz smoke. Fuzz harnesses, orchestration and corpus storage are v1 (schedules marked `phase = "v1"`). |
-| `postmortem` | seed | Grouping failures into recurring classes (v1). The template is `templates/postmortem.md`, and postmortems live in their tracker issue. |
-| `health` | seed | v0 uses CI signals and canary probes only. Wiring PostHog into each repo, event names and xo-space telemetry consent are v1 (signals marked `phase = "v1"`). |
+| `postmortem` | seed | `[escalation]` lists the only events that reach a person (V1-REL-04). Grouping failures into recurring classes (v1). The template is `templates/postmortem.md`, and postmortems live in their tracker issue. |
+| `health` | seed | v0 uses CI signals and canary probes only; `[canary]` also sets the v1 soak (2 h, CI signals) and the circuit breaker (2 failed canaries). Wiring PostHog into each repo, event names and xo-space telemetry consent are v1 (signals marked `phase = "v1"`). |
 | `perf` | stub | Benchmark hardware, noise control, and routing alerts to bisection. |
 
 Not declared yet, because their phase has not started: hermetic toolchain images (`toolchains`,

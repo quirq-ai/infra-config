@@ -230,6 +230,22 @@ class BadChangesFail(unittest.TestCase):
         self.edit("config/health.toml", 'missing_data = "hold"', 'missing_data = "pass"')
         self.assertFails("canary/missing_data")
 
+    def test_soak_signals_must_exist(self):
+        self.edit("config/health.toml", 'soak_signals = ["canary-probe"]', 'soak_signals = ["nope"]')
+        self.assertFails("soak_signals names unknown health signal 'nope'")
+
+    def test_soak_probes_more_than_once(self):
+        self.edit("config/health.toml", "soak_minutes = 120", "soak_minutes = 5")
+        self.assertFails("soak_probe_interval_minutes is longer than soak_minutes")
+
+    def test_breaker_is_required(self):
+        self.edit("config/health.toml", "breaker_failed_canaries = 2\n", "")
+        self.assertFails("breaker_failed_canaries")
+
+    def test_escalation_sends_everything_else_to_the_report(self):
+        self.edit("config/postmortem.toml", 'everything_else = "daily-report"', 'everything_else = "page"')
+        self.assertFails("escalation/everything_else")
+
     def test_postmortem_template_must_exist(self):
         (self.tmp / "templates/postmortem.md").unlink()
         self.assertFails("template 'templates/postmortem.md' does not exist")

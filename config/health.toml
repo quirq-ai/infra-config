@@ -9,7 +9,7 @@ name = "health"
 status = "seed"
 schema = "v0"
 owners = []            # suraj fills in
-read_by = ["release (V0-REL-03 probe stage)", "gardener", "scorecard"]
+read_by = ["release (V0-REL-03 probe stage, V1-REL-01 soak and breaker)", "gardener", "scorecard"]
 chromium = "release health checks before a staged rollout widens (inference from plan §3 P8)"
 
 [posthog]
@@ -21,8 +21,18 @@ secret_scope = "posthog-read"
 # canary; soak, automatic rollback and the circuit breaker are v1 (plan §1 roadmap, v1.md).
 [canary]
 missing_data = "hold"          # no probe results means held, never promoted
-on_probe_failure = "hold"      # v0: the previous canary stays; v1 moves the pointer back ("rollback")
-# v1 proposals, not read in v0: soak 2 h (plan §5.8), pause after 2 failed canaries in a row.
+on_probe_failure = "hold"      # the deploy-probe stage runs before promote, so the previous canary stays
+# V1-CFG-02 / V1-REL-01: after promote the canary soaks (plan §5.8 stage 7). Release probes the
+# shipped canary every `soak_probe_interval_minutes` for `soak_minutes` and judges `soak_signals`
+# over the window. A breach moves channels/canary back to the previous canary; a soak with no data
+# for a signal is not clean (missing signal: never eligible for dev), and rolls nothing back.
+soak_minutes = 120             # plan §10 O6: "Soak 2 h to start"
+soak_probe_interval_minutes = 10
+soak_signals = ["canary-probe"]   # CI signals only until PostHog is set up (V1-PH-01)
+on_soak_failure = "rollback"
+# Circuit breaker (plan §5.8): this many failed canaries in a row (held at a stage, or rolled back
+# after the soak) pause the canary for the repo until a person resumes it.
+breaker_failed_canaries = 2
 
 # Scripted checks against the deployed canary, starting with health endpoints. `path` is fetched
 # over HTTP from the canary test environment that recipes' deploy starts (V0-REC-05).

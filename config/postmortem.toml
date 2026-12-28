@@ -8,7 +8,7 @@ name = "postmortem"
 status = "seed"
 schema = "v0"
 owners = []            # suraj fills in
-read_by = ["gardener (V0-GAR-04)", "release (V0-REL-03)", "scorecard"]
+read_by = ["gardener (V0-GAR-04)", "release (V0-REL-03, V1-REL-04 escalation)", "scorecard"]
 chromium = "none cited in the plan"
 
 [policy]
@@ -30,6 +30,16 @@ same_class_count = 2     # proposal: 2 in 14 days (plan v1 V1-CFG-04)
 window_days = 14
 opens = "close-the-class"   # a work item, done only when one of closed_by lands and runs
 closed_by = ["test", "fuzz-target", "fuzz-corpus-entry", "gate", "health-signal"]
+
+# V1-REL-04: what reaches a person (plan §5.8 "What reaches a human"). Only these events open or
+# update an issue labelled `label` in the repo that raised it; everything else goes only into the
+# daily canary report. Read by release.
+[escalation]
+label = "qq-escalation"
+to_human = ["paused-pipeline", "failed-rollback", "p0-record", "p1-record", "approval-waiting",
+            "postmortem-review"]
+everything_else = "daily-report"
+notify = []              # suraj fills in: GitHub handles @-mentioned on an escalation issue
 
 # postmortem = "required"   always write one (agent-drafted, blameless)
 #              "stub"       open one from the template; the owner decides whether to finish it

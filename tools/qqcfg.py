@@ -291,6 +291,13 @@ def check_refs(root: Path, cfg: dict, err) -> None:
     for r in repos.values():
         if chan_names[0] in r["channels"] and not any(p["repo"] == r["name"] for p in cfg["health"]["probe"]):
             err(f"health: repo {r['name']!r} ships on {chan_names[0]!r} but has no probe (a missing signal holds it)")
+    canary = cfg["health"]["canary"]
+    for name in canary["soak_signals"]:
+        if name not in signals:
+            err(f"health: canary soak_signals names unknown health signal {name!r}")
+    if canary["soak_probe_interval_minutes"] > canary["soak_minutes"]:
+        err("health: canary soak_probe_interval_minutes is longer than soak_minutes, so the soak "
+            "would probe at most once")
     for s in cfg["health"]["signal"]:
         if s["phase"] == "v0" and s["source"] != "ci":
             err(f"health signal {s['name']!r}: v0 uses CI signals only; {s['source']!r} signals are phase v1")

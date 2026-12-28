@@ -4,9 +4,26 @@
   "title": "postmortem: policy and failure tracking",
   "type": "object",
   "additionalProperties": false,
-  "required": ["area", "policy", "recurrence", "trigger"],
+  "required": ["area", "policy", "recurrence", "escalation", "trigger"],
   "properties": {
     "area": {"$ref": "area.schema.json"},
+    "escalation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "to_human", "everything_else", "notify"],
+      "properties": {
+        "label": {"type": "string", "minLength": 1},
+        "to_human": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["paused-pipeline", "failed-rollback", "p0-record", "p1-record",
+                             "approval-waiting", "postmortem-review"]}
+        },
+        "everything_else": {"const": "daily-report"},
+        "notify": {"$ref": "area.schema.json#/$defs/people"}
+      }
+    },
     "policy": {
       "type": "object",
       "additionalProperties": false,
