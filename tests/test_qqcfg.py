@@ -261,6 +261,29 @@ class BadChangesFail(unittest.TestCase):
         self.edit("config/postmortem.toml", 'records = ["auto-revert"]', 'records = ["auto-reverted"]')
         self.assertFails("postmortem.toml")
 
+    def test_every_failure_record_kind_has_a_trigger(self):
+        self.edit("config/postmortem.toml", 'records = ["canary-held", "canary-rollback"]', 'records = ["canary-held"]')
+        self.assertFails("no [[trigger]] records names failure record kind 'canary-rollback'")
+
+    def test_red_run_records_are_tracked_only(self):
+        import tomllib
+        cfg = tomllib.loads((ROOT / "config/postmortem.toml").read_text())
+        [t] = [t for t in cfg["trigger"] if "red-run" in t.get("records", [])]
+        self.assertEqual(t["postmortem"], "track")
+
+    def test_budget_pin_must_be_the_perf_budget_action(self):
+        self.edit("config/pipelines.toml", '# budget = "quirq-ai/perf/budget@<40-hex commit on quirq-ai/perf main>"',
+                  'budget = "quirq-ai/gate/timing@' + "a" * 40 + '"')
+        self.assertFails("^quirq-ai/perf/budget@")
+
+    def test_budget_dist_stays_inside_the_checkout(self):
+        self.edit("config/perf.toml", 'dist = ".next"', 'dist = "../.."')
+        self.assertFails("must stay inside the repo checkout")
+
+    def test_budget_limit_names_are_measured_values(self):
+        self.edit("config/perf.toml", "static_js_gzip_bytes = 256000", "static_js_gzipped_bytes = 256000")
+        self.assertFails("static_js_gzipped_bytes")
+
     def test_every_canary_failure_record_has_a_trigger(self):
         """V1-CFG-04: the gardener's drafts and the recurrence check find the trigger from here."""
         import tomllib

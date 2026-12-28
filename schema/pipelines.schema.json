@@ -20,7 +20,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "budget": {"type": "string", "pattern": "^quirq-ai/[a-z0-9_-]+(/[a-z0-9_-]+)*@[0-9a-f]{40}$", "description": "quirq-ai/perf/budget pinned by commit (V1-PRF-02); unset leaves perf.toml budgets unchecked"}
+            "budget": {"type": "string", "pattern": "^quirq-ai/perf/budget@[0-9a-f]{40}$", "description": "quirq-ai/perf/budget pinned by commit (V1-PRF-02); unset leaves perf.toml budgets unchecked"}
           }
         },
         "results": {

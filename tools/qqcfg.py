@@ -288,6 +288,9 @@ def check_refs(root: Path, cfg: dict, err) -> None:
     budgets = [b["repo"] for b in cfg["perf"].get("budget", [])]
     for dup in sorted({r for r in budgets if budgets.count(r) > 1}):
         err(f"perf: more than one [[budget]] for repo {dup!r}")
+    for b in cfg["perf"].get("budget", []):
+        if any(part in (".", "..") for part in b["dist"].split("/")):
+            err(f"perf budget for {b['repo']!r}: dist {b['dist']!r} must stay inside the repo checkout")
     for r in budgets:
         if r not in repos:
             err(f"perf budget: unknown repo {r!r}")
@@ -295,8 +298,8 @@ def check_refs(root: Path, cfg: dict, err) -> None:
                      and b.get("generate") for b in builders):
             err(f"perf budget for {r!r}: no generated presubmit builder with a build step to check it in")
     pin = defaults.get("perf", {}).get("budget")
-    if pin is not None and not TOOL_PIN_RE.fullmatch(pin):
-        err(f"pipelines: defaults perf budget {pin!r} must be a quirq-ai tool pinned by commit")
+    if pin is not None and not (TOOL_PIN_RE.fullmatch(pin) and pin.startswith("quirq-ai/perf/budget@")):
+        err(f"pipelines: defaults perf budget {pin!r} must be quirq-ai/perf/budget pinned by commit")
     for p in cfg["health"]["probe"]:
         if p["repo"] not in repos:
             err(f"health probe {p['name']!r}: unknown repo {p['repo']!r}")
@@ -328,6 +331,12 @@ def check_refs(root: Path, cfg: dict, err) -> None:
     kinds_named = [k for t in cfg["postmortem"]["trigger"] for k in t.get("records", [])]
     for dup in sorted({k for k in kinds_named if kinds_named.count(k) > 1}):
         err(f"postmortem: failure record kind {dup!r} is named by more than one trigger")
+    # Every record kind the schema knows belongs to one trigger, so the gardener never meets a
+    # failure record that no trigger names (it does not guess).
+    kinds_known = json.loads((SCHEMA_DIR / "postmortem.schema.json").read_text())[
+        "properties"]["trigger"]["items"]["properties"]["records"]["items"]["enum"]
+    for missing in [k for k in kinds_known if k not in kinds_named]:
+        err(f"postmortem: no [[trigger]] records names failure record kind {missing!r}")
     for s in cfg["fuzz"]["schedule"]:
         if s["pool"] not in pools:
             err(f"fuzz schedule {s['name']!r}: unknown pool {s['pool']!r}")

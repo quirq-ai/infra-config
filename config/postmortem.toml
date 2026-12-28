@@ -57,8 +57,8 @@ postmortem = "required"
 
 [[trigger]]
 event = "fuzz-security-crash"
-postmortem = "required"
-records = ["fuzz"]
+postmortem = "required"            # private: every fuzz record reads as security (test-pipelines), so
+records = ["fuzz"]                 # the gardener drafts none and `due` lists it for a person, not overdue
 
 [[trigger]]
 event = "canary-deploy-failed"     # every held or rolled-back canary (plan §5.7, §5.10)
@@ -73,3 +73,8 @@ records = ["auto-revert"]
 [[trigger]]
 event = "health-signal-breach"
 postmortem = "track"
+
+[[trigger]]
+event = "post-submit-red"          # one red post-submit run on main: the record alone, no postmortem
+postmortem = "track"               # (a long red is main-red-over-budget). TODO(suraj): confirm track.
+records = ["red-run"]

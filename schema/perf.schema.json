@@ -34,7 +34,7 @@
           "limits": {
             "type": "object",
             "minProperties": 1,
-            "propertyNames": {"pattern": "^[a-z][a-z0-9_]*_bytes$"},
+            "propertyNames": {"enum": ["shared_first_load_js_bytes", "shared_first_load_js_gzip_bytes", "static_bytes", "static_js_bytes", "static_js_gzip_bytes", "static_css_bytes", "static_css_gzip_bytes", "static_font_bytes", "server_bytes", "total_bytes", "polyfill_js_bytes"], "description": "a byte value qqperf size.next_build measures (quirq-ai/perf)"},
             "additionalProperties": {"type": "integer", "minimum": 1}
           }
         }
