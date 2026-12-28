@@ -575,7 +575,9 @@ def render(cfg: dict, required: bool = False) -> dict[str, str]:
                "        run: |", *("          " + line for line in BACKFILL_CHECK.format(
                    branch=repo["default_branch"]).splitlines())] if post else []),
             f"      - uses: {CHECKOUT}",
-            *(["        with:", f"          ref: {commit}"] if post else []),
+            # No step after this one needs the token in .git/config (gate's workflow guard).
+            "        with:", "          persist-credentials: false",
+            *([f"          ref: {commit}"] if post else []),
             f"      - uses: {tc['github']['uses']}",
             "        with:",
             f"          {tc['github']['version_input']}: {q(tc['pin'])}",
