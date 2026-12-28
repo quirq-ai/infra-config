@@ -25,7 +25,7 @@ Who reads it today (checked in each repo's main on 2026-10-07):
 | quirq-ai/recipes (`qqrecipes check-kinds`) | `kinds` |
 | quirq-ai/sync | `kinds` |
 | quirq-ai/test-pipelines (`qqresults`, when given `--infra-config`) | `flakes` |
-| quirq-ai/gardener (`qqgarden`, V0-GAR-03, V0-GAR-04) | `auto_revert`, `postmortem`, `pipelines`, `repos`, `org` |
+| quirq-ai/gardener (`qqgarden`, V0-GAR-03, V0-GAR-04, V1-GAR-03) | `auto_revert`, `postmortem`, `pipelines`, `repos`, `org` |
 | quirq-ai/release (`qqrelease`, V0-REL-01..03) | `channels`, `health` (canary probes), `pipelines`, `repos` |
 | quirq-ai/monitoring (raw files, not `qqcfg`) | `channels`, `repos` |
 
@@ -153,7 +153,7 @@ read first).
 | `rollers` | seed | A Python lockfile for xo-space. rollers generates Dependabot config from the `dependabot` rollers and runs the toolchain roller. |
 | `channels` | seed | Who advances `lkgr`; what a channel and a rollout percentage mean for each deploy target; rollback. |
 | `fuzz` | seed | v0 runs time-boxed property tests in the gate and the canary's fuzz smoke. Fuzz harnesses, orchestration and corpus storage are v1 (schedules marked `phase = "v1"`). |
-| `postmortem` | seed | Grouping failures into recurring classes (v1). The template is `templates/postmortem.md`, and postmortems live in their tracker issue. |
+| `postmortem` | seed | Grouping failures into recurring classes (v1). Each trigger's `records` names the failure-record kinds it covers (V1-CFG-04), so the gardener's drafts and the recurrence check find the trigger here. The template is `templates/postmortem.md`, and postmortems live in their tracker issue. |
 | `health` | seed | v0 uses CI signals and canary probes only. Wiring PostHog into each repo, event names and xo-space telemetry consent are v1 (signals marked `phase = "v1"`). |
 | `perf` | stub | Benchmark hardware, noise control, and routing alerts to bisection. |
 

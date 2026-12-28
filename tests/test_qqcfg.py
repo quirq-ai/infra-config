@@ -234,6 +234,24 @@ class BadChangesFail(unittest.TestCase):
         (self.tmp / "templates/postmortem.md").unlink()
         self.assertFails("template 'templates/postmortem.md' does not exist")
 
+    def test_a_failure_record_kind_belongs_to_one_trigger(self):
+        self.edit("config/postmortem.toml", 'records = ["auto-revert"]', 'records = ["auto-revert", "fuzz"]')
+        self.assertFails("failure record kind 'fuzz' is named by more than one trigger")
+
+    def test_trigger_records_are_known_failure_kinds(self):
+        self.edit("config/postmortem.toml", 'records = ["auto-revert"]', 'records = ["auto-reverted"]')
+        self.assertFails("postmortem.toml")
+
+    def test_every_canary_failure_record_has_a_trigger(self):
+        """V1-CFG-04: the gardener's drafts and the recurrence check find the trigger from here."""
+        import tomllib
+        cfg = tomllib.loads((ROOT / "config/postmortem.toml").read_text())
+        by_kind = {k: t for t in cfg["trigger"] for k in t.get("records", [])}
+        for kind in ("canary-held", "canary-rollback"):
+            self.assertEqual(by_kind[kind]["event"], "canary-deploy-failed")
+            self.assertEqual(by_kind[kind]["postmortem"], "required")
+        self.assertEqual(by_kind["auto-revert"]["postmortem"], "stub")
+
     def test_canary_smoke_covers_property_tests(self):
         self.edit("config/fuzz.toml", "canary_minutes = 15", "canary_minutes = 30")
         self.assertFails("canary_smoke duration_minutes must cover")

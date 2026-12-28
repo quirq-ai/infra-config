@@ -1,14 +1,16 @@
 # Postmortem policy and failure tracking. Every trigger below opens or updates one tracked record,
 # whether or not a postmortem is written, so recurring failures become visible.
 # SEED (V0-CFG-03): v0 triggers and the template. Read by gardener (V0-GAR-04) and release
-# (V0-REL-03). The recurrence rule is a v1 proposal (V1-CFG-04); nothing enforces it in v0.
+# (V0-REL-03). V1-CFG-04: each trigger names the failure-record kinds it covers (`records`), so the
+# gardener's postmortem drafts (V1-GAR-03) and test-pipelines' recurrence detection (V1-TST-04)
+# read the trigger, template, review rule and recurrence threshold from here, not from code.
 
 [area]
 name = "postmortem"
 status = "seed"
 schema = "v0"
 owners = []            # suraj fills in
-read_by = ["gardener (V0-GAR-04)", "release (V0-REL-03)", "scorecard"]
+read_by = ["gardener (V0-GAR-04, V1-GAR-03)", "release (V0-REL-03)", "test-pipelines (V1-TST-04)", "scorecard"]
 chromium = "none cited in the plan"
 
 [policy]
@@ -27,6 +29,7 @@ lives_in = "issue"       # finished postmortems stay in their tracker issue, clo
 # A failure class seen twice must end in a new check, not just another postmortem (plan §5.10).
 [recurrence]
 same_class_count = 2     # proposal: 2 in 14 days (plan v1 V1-CFG-04)
+# TODO(suraj): confirm 2 in 14 days; the plan lists it as a proposal and readers now act on it.
 window_days = 14
 opens = "close-the-class"   # a work item, done only when one of closed_by lands and runs
 closed_by = ["test", "fuzz-target", "fuzz-corpus-entry", "gate", "health-signal"]
@@ -34,6 +37,8 @@ closed_by = ["test", "fuzz-target", "fuzz-corpus-entry", "gate", "health-signal"
 # postmortem = "required"   always write one (agent-drafted, blameless)
 #              "stub"       open one from the template; the owner decides whether to finish it
 #              "track"      record it only
+# records = the failure-record kinds (test-pipelines' FailureKind) this event covers. A kind is named by
+#           at most one trigger; a trigger without records is raised by something other than a record.
 [[trigger]]
 event = "stable-rollback"
 postmortem = "required"
@@ -53,14 +58,17 @@ postmortem = "required"
 [[trigger]]
 event = "fuzz-security-crash"
 postmortem = "required"
+records = ["fuzz"]
 
 [[trigger]]
 event = "canary-deploy-failed"     # every held or rolled-back canary (plan §5.7, §5.10)
 postmortem = "required"
+records = ["canary-held", "canary-rollback"]
 
 [[trigger]]
 event = "auto-revert"              # every revert the gardener creates (V0-GAR-04)
 postmortem = "stub"
+records = ["auto-revert"]
 
 [[trigger]]
 event = "health-signal-breach"

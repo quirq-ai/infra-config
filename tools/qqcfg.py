@@ -313,6 +313,9 @@ def check_refs(root: Path, cfg: dict, err) -> None:
     trig = [e["event"] for e in cfg["postmortem"]["trigger"]]
     for dup in sorted({e for e in trig if trig.count(e) > 1}):
         err(f"postmortem: duplicate trigger event {dup!r}")
+    kinds_named = [k for t in cfg["postmortem"]["trigger"] for k in t.get("records", [])]
+    for dup in sorted({k for k in kinds_named if kinds_named.count(k) > 1}):
+        err(f"postmortem: failure record kind {dup!r} is named by more than one trigger")
     for s in cfg["fuzz"]["schedule"]:
         if s["pool"] not in pools:
             err(f"fuzz schedule {s['name']!r}: unknown pool {s['pool']!r}")
