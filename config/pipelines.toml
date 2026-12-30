@@ -39,7 +39,7 @@ sink = "quirq-ai/test-pipelines/sink@28f49a0a5bbe620c3419d7b859ae896e6ded4fa9"  
 # generator adds no budget step and perf.toml's [[budget]] limits are checked by nothing. Set it to
 # a merged quirq-ai/perf commit (quirq-ai/perf#18), regenerate, and deliver. TODO(expert): roll it.
 [defaults.perf]
-# budget = "quirq-ai/perf/budget@<40-hex commit on quirq-ai/perf main>"
+budget = "quirq-ai/perf/budget@4224c0e2773ea898e924f9173a55daa8ed2a064d"   # perf main after #18 and #19
 
 # --- xo-space -------------------------------------------------------------------------------
 
