@@ -25,8 +25,8 @@ alert_regression_pct = 10
 # the build by quirq-ai/perf's `budget` action (pipelines.toml [defaults.perf] budget pins it).
 # Limits are bytes of quirq-ai/perf build-size values, measured on the change's own build; a value
 # over its limit, or one that cannot be measured, fails the required check.
-# TODO(suraj): the limits are a proposal: innernet's 2026-10-09 build (perf-data, commit 7afd503)
-# plus about 10 % (shared first-load JS 130,053 gzip bytes, all client JS 232,775).
+# The limits are innernet's 2026-10-09 build (perf-data, commit 7afd503) plus about 10 % (shared
+# first-load JS 130,053 gzip bytes, all client JS 232,775); suraj approved them with #40 (2026-12-30).
 [[budget]]
 repo = "innernet"
 dist = ".next"

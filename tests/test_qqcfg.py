@@ -274,7 +274,7 @@ class BadChangesFail(unittest.TestCase):
         self.assertFails("flakes")
 
     def test_budget_pin_must_be_a_commit(self):
-        self.edit("config/pipelines.toml", '# budget = "quirq-ai/perf/budget@<40-hex commit on quirq-ai/perf main>"',
+        self.edit("config/pipelines.toml", 'budget = "quirq-ai/perf/budget@4224c0e2773ea898e924f9173a55daa8ed2a064d"',
                   'budget = "quirq-ai/perf/budget@main"')
         self.assertFails("perf")
 
@@ -311,7 +311,7 @@ class BadChangesFail(unittest.TestCase):
         self.assertEqual(t["postmortem"], "track")
 
     def test_budget_pin_must_be_the_perf_budget_action(self):
-        self.edit("config/pipelines.toml", '# budget = "quirq-ai/perf/budget@<40-hex commit on quirq-ai/perf main>"',
+        self.edit("config/pipelines.toml", 'budget = "quirq-ai/perf/budget@4224c0e2773ea898e924f9173a55daa8ed2a064d"',
                   'budget = "quirq-ai/gate/timing@' + "a" * 40 + '"')
         self.assertFails("^quirq-ai/perf/budget@")
 
@@ -1206,8 +1206,7 @@ class BundleBudgetStep(unittest.TestCase):
 
     def render(self, pin):
         cfg = qqcfg.load(ROOT)
-        if pin:
-            cfg["pipelines"]["defaults"]["perf"] = {"budget": pin}
+        cfg["pipelines"]["defaults"]["perf"] = {"budget": pin} if pin else {}
         return qqcfg.render(cfg), qqcfg.render(cfg, required=True)
 
     def test_no_step_until_the_action_is_pinned(self):
