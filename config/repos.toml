@@ -94,18 +94,3 @@ channels = []            # not in the canary
 owners = []              # suraj fills in
 [repo.deploy]
 target = "vercel"        # Vercel's GitHub app deploys main to docs.quirq.dev; qq deploys nothing
-
-[[repo]]
-name = "wiki"
-source = "github.com/quirq-ai/wiki"
-description = "The org wiki (wiki.quirq.dev): an Astro site of generated pages, built with npm."
-visibility = "public"
-default_branch = "main"
-kinds = ["static-docs"]
-manifest = "infra/repo.toml"   # wiki #12 (V1-ONB-02)
-channels = []            # not in the canary
-# As docs: before release pins infra-config past this entry, the executor App must be installed on
-# wiki and gate must list wiki in [release_refs] executor_repos.
-owners = []              # suraj fills in
-[repo.deploy]
-target = "vercel"        # Vercel's GitHub app deploys main to wiki.quirq.dev; qq deploys nothing

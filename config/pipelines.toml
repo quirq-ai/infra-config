@@ -194,30 +194,3 @@ capabilities = ["fetch", "build", "test"]
 pool = "trusted"
 cancel_in_progress = false
 generate = true
-
-# --- wiki ------------------------------------------------------------------------------------
-# No canary builder: wiki has no channels (repos.toml). static-docs has no test: a build that fails
-# is the check. wiki's own validate.yml keeps running its tests.
-
-[[builder]]
-name = "wiki-presubmit"
-repo = "wiki"
-pipeline = "presubmit"
-triggers = ["change", "queue"]
-kinds = ["static-docs"]
-capabilities = ["build"]
-pool = "untrusted"
-blocking = true
-timeout_minutes = 15
-generate = true
-
-[[builder]]
-name = "wiki-postsubmit"
-repo = "wiki"
-pipeline = "postsubmit"
-triggers = ["land"]
-kinds = ["static-docs"]
-capabilities = ["build"]
-pool = "trusted"
-cancel_in_progress = false
-generate = true

@@ -124,7 +124,7 @@ test = 'mods=$(git ls-files -- go.mod "*/go.mod"); test -n "$mods" || { echo "qq
 name = "static-docs"
 phase = "year-one"
 capabilities = ["build", "deploy"]
-toolchain = "node"       # a docs repo has no language of its own, but its builder and link check run on node (recipes static-docs)
+toolchain = "node"       # a docs repo has no language of its own, but its builder and link check run on node; recipes' adapter still says none until its follow-up PR sets "node" with its pin past this commit
 [kind.interim]           # checked against wiki fca898d on Node 24.21.0, 2026-12-30 (install, build pass); the link check is recipes' (V1-REC-02), not run here yet
 build = "npm ci --no-audit --no-fund --ignore-scripts && npm run build"   # builder npm: the site in dist/
 
