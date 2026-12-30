@@ -50,9 +50,12 @@ class BadChangesFail(unittest.TestCase):
         self.assertFails("does not match")
 
     def test_other_qq_workflows_may_not_list_a_file_twice(self):
-        repos = self.tmp / "config/repos.toml"  # the last [[repo]] is innernet, which lists qq-roll-land.yml
-        repos.write_text(repos.read_text() + '[[repo.other_qq_workflows]]\nfile = "qq-roll-land.yml"\n'
-                         'from = "quirq-ai/rollers"\nsha256 = "' + "0" * 64 + '"\n')
+        # A second entry for the same file, inside the last repo that lists qq-roll-land.yml (not at the
+        # end of the file: `qqcfg add-repo` appends repos there, and then the end is another repo).
+        repos = self.tmp / "config/repos.toml"
+        head, entry, tail = repos.read_text().rpartition('[[repo.other_qq_workflows]]\nfile = "qq-roll-land.yml"\n')
+        self.assertTrue(entry, "test fixture drifted: no repo lists qq-roll-land.yml")
+        repos.write_text(head + entry + 'from = "quirq-ai/rollers"\nsha256 = "' + "0" * 64 + '"\n\n' + entry + tail)
         self.assertFails("other_qq_workflows lists a file twice")
 
     def test_mistagged_todo_rejected(self):
@@ -230,9 +233,105 @@ class BadChangesFail(unittest.TestCase):
         self.edit("config/health.toml", 'missing_data = "hold"', 'missing_data = "pass"')
         self.assertFails("canary/missing_data")
 
+    def test_soak_signals_must_exist(self):
+        self.edit("config/health.toml", 'soak_signals = ["canary-deploy", "canary-probe"]', 'soak_signals = ["nope"]')
+        self.assertFails("soak_signals names unknown health signal 'nope'")
+
+    def test_soak_probes_more_than_once(self):
+        self.edit("config/health.toml", "soak_minutes = 120", "soak_minutes = 5")
+        self.assertFails("soak_probe_interval_minutes is longer than soak_minutes")
+
+    def test_breaker_is_required(self):
+        self.edit("config/health.toml", "breaker_failed_canaries = 2\n", "")
+        self.assertFails("breaker_failed_canaries")
+
+    def test_escalation_sends_everything_else_to_the_report(self):
+        self.edit("config/postmortem.toml", 'everything_else = "daily-report"', 'everything_else = "page"')
+        self.assertFails("escalation/everything_else")
+
     def test_postmortem_template_must_exist(self):
         (self.tmp / "templates/postmortem.md").unlink()
         self.assertFails("template 'templates/postmortem.md' does not exist")
+
+    def test_failure_labels_list_every_channel(self):
+        self.edit("config/postmortem.toml", 'channel = ["canary", "dev", "stable"]', 'channel = ["canary", "dev"]')
+        self.assertFails("labels channel does not list channel 'stable'")
+
+    def test_failure_labels_list_every_health_signal(self):
+        self.edit("config/postmortem.toml", '"error-rate", "session-drop"]', '"error-rate"]')
+        self.assertFails("labels signal does not list health signal 'session-drop'")
+
+    def test_failure_labels_are_plain_names(self):
+        self.edit("config/postmortem.toml", 'channel = ["canary",', 'channel = ["Canary Prod",')
+        self.assertFails("postmortem")
+
+    def test_known_flake_rate_is_a_percentage(self):
+        self.edit("config/flakes.toml", "min_flake_rate_pct = 5.0", "min_flake_rate_pct = 500.0")
+        self.assertFails("flakes")
+
+    def test_new_test_runs_are_bounded(self):
+        self.edit("config/flakes.toml", "new_test_runs = 5", "new_test_runs = 50")
+        self.assertFails("flakes")
+
+    def test_budget_pin_must_be_a_commit(self):
+        self.edit("config/pipelines.toml", '# budget = "quirq-ai/perf/budget@<40-hex commit on quirq-ai/perf main>"',
+                  'budget = "quirq-ai/perf/budget@main"')
+        self.assertFails("perf")
+
+    def test_budget_for_unknown_repo_fails(self):
+        self.edit("config/perf.toml", '[[budget]]\nrepo = "innernet"', '[[budget]]\nrepo = "nosuch"')
+        self.assertFails("perf budget: unknown repo 'nosuch'")
+
+    def test_budget_needs_a_generated_presubmit_with_a_build(self):
+        self.edit("config/pipelines.toml", 'capabilities = ["fetch", "build", "test"]   # innernet has no tests yet',
+                  'capabilities = ["fetch", "test"]   # innernet has no tests yet')
+        self.assertFails("perf budget for 'innernet': no generated presubmit builder with a build step")
+
+    def test_one_budget_per_repo(self):
+        self.edit("config/perf.toml", "[[budget]]", '[[budget]]\nrepo = "innernet"\ndist = ".next"\n'
+                  '[budget.limits]\nstatic_bytes = 1\n\n[[budget]]')
+        self.assertFails("more than one [[budget]] for repo 'innernet'")
+
+    def test_a_failure_record_kind_belongs_to_one_trigger(self):
+        self.edit("config/postmortem.toml", 'records = ["auto-revert"]', 'records = ["auto-revert", "fuzz"]')
+        self.assertFails("failure record kind 'fuzz' is named by more than one trigger")
+
+    def test_trigger_records_are_known_failure_kinds(self):
+        self.edit("config/postmortem.toml", 'records = ["auto-revert"]', 'records = ["auto-reverted"]')
+        self.assertFails("postmortem.toml")
+
+    def test_every_failure_record_kind_has_a_trigger(self):
+        self.edit("config/postmortem.toml", 'records = ["canary-held", "canary-rollback"]', 'records = ["canary-held"]')
+        self.assertFails("no [[trigger]] records names failure record kind 'canary-rollback'")
+
+    def test_red_run_records_are_tracked_only(self):
+        import tomllib
+        cfg = tomllib.loads((ROOT / "config/postmortem.toml").read_text())
+        [t] = [t for t in cfg["trigger"] if "red-run" in t.get("records", [])]
+        self.assertEqual(t["postmortem"], "track")
+
+    def test_budget_pin_must_be_the_perf_budget_action(self):
+        self.edit("config/pipelines.toml", '# budget = "quirq-ai/perf/budget@<40-hex commit on quirq-ai/perf main>"',
+                  'budget = "quirq-ai/gate/timing@' + "a" * 40 + '"')
+        self.assertFails("^quirq-ai/perf/budget@")
+
+    def test_budget_dist_stays_inside_the_checkout(self):
+        self.edit("config/perf.toml", 'dist = ".next"', 'dist = "../.."')
+        self.assertFails("must stay inside the repo checkout")
+
+    def test_budget_limit_names_are_measured_values(self):
+        self.edit("config/perf.toml", "static_js_gzip_bytes = 256000", "static_js_gzipped_bytes = 256000")
+        self.assertFails("static_js_gzipped_bytes")
+
+    def test_every_canary_failure_record_has_a_trigger(self):
+        """V1-CFG-04: the gardener's drafts and the recurrence check find the trigger from here."""
+        import tomllib
+        cfg = tomllib.loads((ROOT / "config/postmortem.toml").read_text())
+        by_kind = {k: t for t in cfg["trigger"] for k in t.get("records", [])}
+        for kind in ("canary-held", "canary-rollback"):
+            self.assertEqual(by_kind[kind]["event"], "canary-deploy-failed")
+            self.assertEqual(by_kind[kind]["postmortem"], "required")
+        self.assertEqual(by_kind["auto-revert"]["postmortem"], "stub")
 
     def test_canary_smoke_covers_property_tests(self):
         self.edit("config/fuzz.toml", "canary_minutes = 15", "canary_minutes = 30")
@@ -923,7 +1022,8 @@ class UserOrg(unittest.TestCase):
 
 class Golden(unittest.TestCase):
     """render() is pinned: quirq-ai's config at tests/golden/config (infra-config 41a8cb0) must render
-    exactly the files infra-config 41a8cb0 generated. Each stub's qq-digest covers every byte, header
+    exactly the files infra-config 41a8cb0 generated, plus `persist-credentials: false` on every checkout
+    (gate's workflow guard). Each stub's qq-digest covers every byte, header
     included, so a change here flags every delivered stub as hand-edited. A PR that means to change
     the output updates tests/golden/ (a policy path) in the same diff, where review sees it."""
 
@@ -1097,3 +1197,38 @@ class DriftWorkflow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BundleBudgetStep(unittest.TestCase):
+    """V1-PRF-02: a repo's perf.toml budget becomes a step of its generated presubmit, after the build."""
+
+    PIN = "quirq-ai/perf/budget@" + "a" * 40
+
+    def render(self, pin):
+        cfg = qqcfg.load(ROOT)
+        if pin:
+            cfg["pipelines"]["defaults"]["perf"] = {"budget": pin}
+        return qqcfg.render(cfg), qqcfg.render(cfg, required=True)
+
+    def test_no_step_until_the_action_is_pinned(self):
+        out, req = self.render(None)
+        for text in [*out.values(), *req.values()]:
+            self.assertNotIn("size budget", text)
+
+    def test_innernet_presubmit_checks_its_budget_after_the_build(self):
+        out, req = self.render(self.PIN)
+        for text in (out["github/innernet/qq-innernet-presubmit.yml"],
+                     req[".github/workflows/qq-required-innernet-presubmit.yml"]):
+            build = text.index('- name: "build (node-app)"')
+            step = text.index('- name: "size budget (node-app)"')
+            test = text.index('- name: "test (node-app)"')
+            self.assertLess(build, step)
+            self.assertLess(step, test)
+            self.assertIn(f"uses: {self.PIN}", text)
+            self.assertIn("""limits: '{"shared_first_load_js_gzip_bytes": 143000, "static_js_gzip_bytes": 256000}'""", text)
+            self.assertIn('dist: ".next"', text)
+        self.assertNotIn("size budget", out["github/innernet/qq-innernet-postsubmit.yml"])
+        for name, text in out.items():
+            if "innernet" not in name:
+                self.assertNotIn("size budget", text, name)
+

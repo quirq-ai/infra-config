@@ -1,14 +1,16 @@
 # Postmortem policy and failure tracking. Every trigger below opens or updates one tracked record,
 # whether or not a postmortem is written, so recurring failures become visible.
 # SEED (V0-CFG-03): v0 triggers and the template. Read by gardener (V0-GAR-04) and release
-# (V0-REL-03). The recurrence rule is a v1 proposal (V1-CFG-04); nothing enforces it in v0.
+# (V0-REL-03). V1-CFG-04: each trigger names the failure-record kinds it covers (`records`), so the
+# gardener's postmortem drafts (V1-GAR-03) and test-pipelines' recurrence detection (V1-TST-04)
+# read the trigger, template, review rule and recurrence threshold from here, not from code.
 
 [area]
 name = "postmortem"
 status = "seed"
 schema = "v0"
 owners = []            # suraj fills in
-read_by = ["gardener (V0-GAR-04)", "release (V0-REL-03)", "scorecard"]
+read_by = ["gardener (V0-GAR-04, V1-GAR-03)", "release (V0-REL-03, V1-REL-04 escalation)", "test-pipelines (V1-TST-04; labels, recurrence)", "scorecard"]
 chromium = "none cited in the plan"
 
 [policy]
@@ -22,18 +24,40 @@ action_items_need_issue = true
 record_needs = ["culprit", "fix", "covering-test"]   # a failure record closes only when all are linked (plan §5.10)
 template = "templates/postmortem.md"   # path in this repo; a draft is an issue opened from it
 lives_in = "issue"       # finished postmortems stay in their tracker issue, closed when its record_needs are linked
-# TODO(expert): how failure records are grouped into recurring classes and reported.
+# A record's class is its kind, stage and signal (test-pipelines V1-TST-04), unless a class is linked.
 
 # A failure class seen twice must end in a new check, not just another postmortem (plan §5.10).
 [recurrence]
 same_class_count = 2     # proposal: 2 in 14 days (plan v1 V1-CFG-04)
+# TODO(suraj): confirm 2 in 14 days; the plan lists it as a proposal and readers now act on it.
 window_days = 14
 opens = "close-the-class"   # a work item, done only when one of closed_by lands and runs
 closed_by = ["test", "fuzz-target", "fuzz-corpus-entry", "gate", "health-signal"]
 
+# V1-REL-04: what reaches a person (plan §5.8 "What reaches a human"). Only these events open or
+# update an issue labelled `label` in the repo that raised it; everything else goes only into the
+# daily canary report. Read by release.
+[escalation]
+label = "qq-escalation"
+to_human = ["paused-pipeline", "failed-rollback", "p0-record", "p1-record", "approval-waiting",
+            "postmortem-review"]
+everything_else = "daily-report"
+notify = []              # suraj fills in: GitHub handles @-mentioned on an escalation issue
+
+# The labels a failure record may show publicly (test-pipelines failures.PUBLIC_LABELS reads this):
+# any other stage, signal or channel is stored and shown as "withheld". validate checks that every
+# channel in channels.toml and every signal in health.toml is listed.
+[labels]
+stage = ["select", "build", "verify", "fuzz-smoke", "deploy", "probe", "soak", "declare",
+         "presubmit", "gate", "postsubmit"]
+signal = ["health", "canary-probe", "canary-deploy", "main-red-minutes", "error-rate", "session-drop"]
+channel = ["canary", "dev", "stable"]
+
 # postmortem = "required"   always write one (agent-drafted, blameless)
 #              "stub"       open one from the template; the owner decides whether to finish it
 #              "track"      record it only
+# records = the failure-record kinds (test-pipelines' FailureKind) this event covers. A kind is named by
+#           at most one trigger; a trigger without records is raised by something other than a record.
 [[trigger]]
 event = "stable-rollback"
 postmortem = "required"
@@ -52,16 +76,24 @@ postmortem = "required"
 
 [[trigger]]
 event = "fuzz-security-crash"
-postmortem = "required"
+postmortem = "required"            # private: every fuzz record reads as security (test-pipelines), so
+records = ["fuzz"]                 # the gardener drafts none and `due` lists it for a person, not overdue
 
 [[trigger]]
 event = "canary-deploy-failed"     # every held or rolled-back canary (plan §5.7, §5.10)
 postmortem = "required"
+records = ["canary-held", "canary-rollback"]
 
 [[trigger]]
 event = "auto-revert"              # every revert the gardener creates (V0-GAR-04)
 postmortem = "stub"
+records = ["auto-revert"]
 
 [[trigger]]
 event = "health-signal-breach"
 postmortem = "track"
+
+[[trigger]]
+event = "post-submit-red"          # one red post-submit run on main: the record alone, no postmortem
+postmortem = "track"               # (a long red is main-red-over-budget). TODO(suraj): confirm track.
+records = ["red-run"]

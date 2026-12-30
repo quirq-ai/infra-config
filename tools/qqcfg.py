@@ -285,12 +285,34 @@ def check_refs(root: Path, cfg: dict, err) -> None:
             for r in item[key] if isinstance(item[key], list) else [item[key]]:
                 if r not in repos:
                     err(f"{label} {item['name']!r}: unknown repo {r!r}")
+    budgets = [b["repo"] for b in cfg["perf"].get("budget", [])]
+    for dup in sorted({r for r in budgets if budgets.count(r) > 1}):
+        err(f"perf: more than one [[budget]] for repo {dup!r}")
+    for b in cfg["perf"].get("budget", []):
+        if any(part in (".", "..") for part in b["dist"].split("/")):
+            err(f"perf budget for {b['repo']!r}: dist {b['dist']!r} must stay inside the repo checkout")
+    for r in budgets:
+        if r not in repos:
+            err(f"perf budget: unknown repo {r!r}")
+        elif not any(b["repo"] == r and b["pipeline"] == "presubmit" and "build" in b["capabilities"]
+                     and b.get("generate") for b in builders):
+            err(f"perf budget for {r!r}: no generated presubmit builder with a build step to check it in")
+    pin = defaults.get("perf", {}).get("budget")
+    if pin is not None and not (TOOL_PIN_RE.fullmatch(pin) and pin.startswith("quirq-ai/perf/budget@")):
+        err(f"pipelines: defaults perf budget {pin!r} must be quirq-ai/perf/budget pinned by commit")
     for p in cfg["health"]["probe"]:
         if p["repo"] not in repos:
             err(f"health probe {p['name']!r}: unknown repo {p['repo']!r}")
     for r in repos.values():
         if chan_names[0] in r["channels"] and not any(p["repo"] == r["name"] for p in cfg["health"]["probe"]):
             err(f"health: repo {r['name']!r} ships on {chan_names[0]!r} but has no probe (a missing signal holds it)")
+    canary = cfg["health"]["canary"]
+    for name in canary["soak_signals"]:
+        if name not in signals:
+            err(f"health: canary soak_signals names unknown health signal {name!r}")
+    if canary["soak_probe_interval_minutes"] > canary["soak_minutes"]:
+        err("health: canary soak_probe_interval_minutes is longer than soak_minutes, so the soak "
+            "would probe at most once")
     for s in cfg["health"]["signal"]:
         if s["phase"] == "v0" and s["source"] != "ci":
             err(f"health signal {s['name']!r}: v0 uses CI signals only; {s['source']!r} signals are phase v1")
@@ -310,9 +332,26 @@ def check_refs(root: Path, cfg: dict, err) -> None:
     # quirq-ai keeps its template beside its config; a user's data-only qq-config uses quirq's.
     if not ((root if is_quirq(cfg) else ROOT) / template).is_file():
         err(f"postmortem: template {template!r} does not exist in this repo")
+    labels = cfg["postmortem"].get("labels")
+    if labels:   # a record naming a configured channel or signal must be able to show it
+        for c in chans:
+            if c["name"] not in labels["channel"]:
+                err(f"postmortem: labels channel does not list channel {c['name']!r} (channels.toml)")
+        for sname in sorted(signals):
+            if sname not in labels["signal"]:
+                err(f"postmortem: labels signal does not list health signal {sname!r} (health.toml)")
     trig = [e["event"] for e in cfg["postmortem"]["trigger"]]
     for dup in sorted({e for e in trig if trig.count(e) > 1}):
         err(f"postmortem: duplicate trigger event {dup!r}")
+    kinds_named = [k for t in cfg["postmortem"]["trigger"] for k in t.get("records", [])]
+    for dup in sorted({k for k in kinds_named if kinds_named.count(k) > 1}):
+        err(f"postmortem: failure record kind {dup!r} is named by more than one trigger")
+    # Every record kind the schema knows belongs to one trigger, so the gardener never meets a
+    # failure record that no trigger names (it does not guess).
+    kinds_known = json.loads((SCHEMA_DIR / "postmortem.schema.json").read_text())[
+        "properties"]["trigger"]["items"]["properties"]["records"]["items"]["enum"]
+    for missing in [k for k in kinds_known if k not in kinds_named]:
+        err(f"postmortem: no [[trigger]] records names failure record kind {missing!r}")
     for s in cfg["fuzz"]["schedule"]:
         if s["pool"] not in pools:
             err(f"fuzz schedule {s['name']!r}: unknown pool {s['pool']!r}")
@@ -560,7 +599,9 @@ def render(cfg: dict, required: bool = False) -> dict[str, str]:
                "        run: |", *("          " + line for line in BACKFILL_CHECK.format(
                    branch=repo["default_branch"]).splitlines())] if post else []),
             f"      - uses: {CHECKOUT}",
-            *(["        with:", f"          ref: {commit}"] if post else []),
+            # No step after this one needs the token in .git/config (gate's workflow guard).
+            "        with:", "          persist-credentials: false",
+            *([f"          ref: {commit}"] if post else []),
             f"      - uses: {tc['github']['uses']}",
             "        with:",
             f"          {tc['github']['version_input']}: {q(tc['pin'])}",
@@ -569,11 +610,20 @@ def render(cfg: dict, required: bool = False) -> dict[str, str]:
             lines += ['      - name: "qq drift check (generated workflows not hand-edited)"', "        run: |",
                       *("          " + line for line in drift_check(source).splitlines())]
         reports = []
+        # V1-PRF-02: a presubmit of a repo with a perf.toml budget checks it right after the build,
+        # inside the same job, so the budget is part of the required check. Off until pinned.
+        budget = next((x for x in cfg["perf"].get("budget", []) if x["repo"] == b["repo"]), None)
+        budget_uses = defaults.get("perf", {}).get("budget")
         for cap, k, cmd in steps:
             lines.append(f"      - name: {q(f'{cap} ({k})')}")
             if cap == "test" and "test_reports" not in kinds[k]:
                 lines.append(f"        id: {q(f'qq-test-{k}')}")
             lines.append(f"        run: {q(cmd)}")
+            if cap == "build" and budget and budget_uses and b["pipeline"] == "presubmit":
+                limits = json.dumps(dict(sorted(budget["limits"].items())), separators=(", ", ": "))
+                lines += [f"      - name: {q(f'size budget ({k})')}", f"        uses: {budget_uses}",
+                          "        with:", f"          dist: {q(budget['dist'])}", f"          limits: {sq(limits)}"]
+                budget = None   # once per job, after the first build step
         for cap, k, _ in steps:
             if cap != "test" or required:
                 continue

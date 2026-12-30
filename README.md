@@ -25,13 +25,15 @@ Who reads it today (checked in each repo's main on 2026-10-07):
 | quirq-ai/recipes (`qqrecipes check-kinds`) | `kinds` |
 | quirq-ai/sync | `kinds` |
 | quirq-ai/test-pipelines (`qqresults`, when given `--infra-config`) | `flakes` |
-| quirq-ai/gardener (`qqgarden`, V0-GAR-03, V0-GAR-04) | `auto_revert`, `postmortem`, `pipelines`, `repos`, `org` |
-| quirq-ai/release (`qqrelease`, V0-REL-01..03) | `channels`, `health` (canary probes), `pipelines`, `repos` |
+| quirq-ai/gardener (`qqgarden`, V0-GAR-03, V0-GAR-04, V1-GAR-03) | `auto_revert`, `postmortem`, `pipelines`, `repos`, `org` |
+| quirq-ai/release (`qqrelease`, V0-REL-01..03, V1-REL-01, V1-REL-04) | `channels`, `health` (canary probes, soak and breaker), `postmortem` (`[escalation]`), `pipelines`, `repos` |
 | quirq-ai/monitoring (raw files, not `qqcfg`) | `channels`, `repos` |
+| quirq-ai/perf (`qqperf alerts`, V1-PRF-01; quirq-ai/perf#18) | `perf` (`alert_regression_pct`), `org` (gardener rotation) |
+| `qqcfg generate` (V1-PRF-02) | `perf` `[[budget]]`: a size budget step in the repo's generated presubmit, once `pipelines.toml` `[defaults.perf] budget` pins quirq-ai/perf's action |
 
-No reader yet: `fuzz` and `perf`. release's fuzz smoke keeps its bounds in code until V1-REL-02
-(a `TODO(expert)` in its `canary.py`), and perf reads its benchmark parameters from its own
-`tools/bench_commit.sh`, so V0-CFG-03's "their readers use them" is not met for those two.
+No reader yet: `fuzz`. release's fuzz smoke keeps its bounds in code until V1-REL-02 (a
+`TODO(expert)` in its `canary.py`). perf still reads its benchmark parameters from its own
+`tools/bench_commit.sh`; only its alert thresholds come from here.
 
 The plan behind this repo is in [docs/plan.md](docs/plan.md), and the 51 v0 work items for all
 thirteen quirq infra repos are in [docs/v0.md](docs/v0.md). Both are reference copies of suraj's
@@ -112,7 +114,7 @@ infra-config/
 ├── config/                 the source of truth: one TOML file per area, parsed and never executed
 │   ├── org.toml            system name, backends, roles, pools, secret scopes, budget, rotations,
 │   │                       and the thirteen quirq infra repos
-│   ├── kinds.toml          toolchains and target kinds (year one: latest Python, latest Next.js, Gatsby, npm)
+│   ├── kinds.toml          toolchains and target kinds (year one: latest Python, latest Next.js, Gatsby, npm, Go)
 │   ├── repos.toml          registry of onboarded repos: xo-space, website, xo, innernet
 │   ├── pipelines.toml      builders: presubmit, postsubmit, release
 │   ├── gate.toml           landing gate, verification surface, who may land what
@@ -144,7 +146,7 @@ read first).
 | Area | Status | What the expert owns next |
 |---|---|---|
 | `org` | seed | Isolated runners for trusted work; OIDC trust for each deploy target; mapping Launchpad onto the backend seam. |
-| `kinds` | seed | Recipes adapters for `python-service`, `pytest`, `python-package`, `node-app`, `gatsby-site`, `npm-app` and `static-docs` that replace the `interim` commands; github provisioning for node. |
+| `kinds` | seed | Recipes adapters for `python-service`, `pytest`, `python-package`, `node-app`, `gatsby-site`, `npm-app`, `go-module` and `static-docs` that replace the `interim` commands; github provisioning for node. |
 | `repos` | seed | Each repo's own `infra/repo.toml` (with `sync`); moving xo-space from Python 3.12 to the org pin; confirming innernet's deploy target. |
 | `pipelines` | seed | Switching steps from `interim` commands to recipes adapters; a gate-side check that delivered stubs match this repo. |
 | `gate` | seed | Making the change classes machine-checkable; the gate check app; tree closers. suraj applies the GitHub settings (merge queue, required checks). |
@@ -153,8 +155,8 @@ read first).
 | `rollers` | seed | A Python lockfile for xo-space. rollers generates Dependabot config from the `dependabot` rollers and runs the toolchain roller. |
 | `channels` | seed | Who advances `lkgr`; what a channel and a rollout percentage mean for each deploy target; rollback. |
 | `fuzz` | seed | v0 runs time-boxed property tests in the gate and the canary's fuzz smoke. Fuzz harnesses, orchestration and corpus storage are v1 (schedules marked `phase = "v1"`). |
-| `postmortem` | seed | Grouping failures into recurring classes (v1). The template is `templates/postmortem.md`, and postmortems live in their tracker issue. |
-| `health` | seed | v0 uses CI signals and canary probes only. Wiring PostHog into each repo, event names and xo-space telemetry consent are v1 (signals marked `phase = "v1"`). |
+| `postmortem` | seed | `[escalation]` lists the only events that reach a person (V1-REL-04). Grouping failures into recurring classes (v1). Each trigger's `records` names the failure-record kinds it covers (V1-CFG-04), so the gardener's drafts and the recurrence check find the trigger here; `validate` fails unless every kind belongs to exactly one trigger. Fuzz records read as security, so their postmortem is a person's, off the public tracker. The template is `templates/postmortem.md`, and postmortems live in their tracker issue. |
+| `health` | seed | v0 uses CI signals and canary probes only; `[canary]` also sets the v1 soak (2 h, CI signals) and the circuit breaker (2 failed canaries). Wiring PostHog into each repo, event names and xo-space telemetry consent are v1 (signals marked `phase = "v1"`). |
 | `perf` | stub | Benchmark hardware, noise control, and routing alerts to bisection. |
 
 Not declared yet, because their phase has not started: hermetic toolchain images (`toolchains`,
