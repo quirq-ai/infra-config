@@ -39,8 +39,8 @@ closed_by = ["test", "fuzz-target", "fuzz-corpus-entry", "gate", "health-signal"
 # daily canary report. Read by release.
 [escalation]
 label = "qq-escalation"
-to_human = ["paused-pipeline", "failed-rollback", "p0-record", "p1-record", "approval-waiting",
-            "postmortem-review"]
+to_human = ["paused-pipeline", "failed-rollback", "untested-canary", "p0-record", "p1-record",
+            "approval-waiting", "postmortem-review"]
 everything_else = "daily-report"
 notify = []              # suraj fills in: GitHub handles @-mentioned on an escalation issue
 

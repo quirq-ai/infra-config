@@ -17,7 +17,7 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": {"enum": ["paused-pipeline", "failed-rollback", "p0-record", "p1-record",
+          "items": {"enum": ["paused-pipeline", "failed-rollback", "untested-canary", "p0-record", "p1-record",
                              "approval-waiting", "postmortem-review"]}
         },
         "everything_else": {"const": "daily-report"},
