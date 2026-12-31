@@ -78,3 +78,19 @@ target = "vercel"        # TODO(expert): verify Vercel (only a .vercelignore hin
 file = "qq-roll-land.yml"
 from = "quirq-ai/rollers"   # V0-ROL-02; innernet #38 at 2389035, from rollers f9be218 (ROL-R6, B-R6-1)
 sha256 = "79fdc0427d06ed4015c899a4807e564aa5300b50f87f0912d24eaff548906856"
+
+[[repo]]
+name = "docs"
+source = "github.com/quirq-ai/docs"
+description = "The docs site (docs.quirq.dev, fumadocs on Next.js) managed with pnpm."
+visibility = "public"
+default_branch = "main"
+kinds = ["node-app"]
+manifest = "infra/repo.toml"   # docs #45 (V1-ONB-01)
+channels = []            # not in the canary
+# release's lkgr still moves an `lkgr` branch in every repo listed here, channels or not, and mints
+# the executor App's token for all of them: before release pins infra-config past this entry, the
+# App must be installed on docs and gate must list docs in [release_refs] executor_repos.
+owners = []              # suraj fills in
+[repo.deploy]
+target = "vercel"        # Vercel's GitHub app deploys main to docs.quirq.dev; qq deploys nothing

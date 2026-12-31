@@ -168,3 +168,29 @@ capabilities = ["fetch", "build", "test"]
 pool = "trusted"
 cancel_in_progress = false
 generate = true
+
+# --- docs ------------------------------------------------------------------------------------
+# No canary builder: docs has no channels (repos.toml).
+
+[[builder]]
+name = "docs-presubmit"
+repo = "docs"
+pipeline = "presubmit"
+triggers = ["change", "queue"]
+kinds = ["node-app"]
+capabilities = ["fetch", "build", "test"]
+pool = "untrusted"
+blocking = true
+timeout_minutes = 15     # install, next build and tsc took under a minute locally on fe0349a
+generate = true
+
+[[builder]]
+name = "docs-postsubmit"
+repo = "docs"
+pipeline = "postsubmit"
+triggers = ["land"]
+kinds = ["node-app"]
+capabilities = ["fetch", "build", "test"]
+pool = "trusted"
+cancel_in_progress = false
+generate = true
